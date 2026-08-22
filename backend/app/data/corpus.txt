@@ -1,0 +1,53 @@
+# INTELLIROUTE ENTERPRISE DISPUTE & POLICY CORPUS
+
+## POLICY SECTION 1: UPI AUTO-REVERSAL & FAILED TRANSACTION SLA (RBI HARMONISATION GUIDELINES)
+1. Scope and Turnaround Time (TAT):
+   Under the Reserve Bank of India (RBI) Harmonisation of Turnaround Time (TAT) framework (DPSS.CO.PD No.629/02.01.014/2019-20), any failed transaction where customer funds are debited but not credited to the merchant beneficiary must be auto-reversed by the beneficiary bank within T+1 calendar days (where T is the transaction date).
+2. Customer Compensation:
+   If the auto-reversal is delayed beyond T+1 business days, the acquiring gateway and issuing bank must credit compensation of ₹100 per calendar day of delay directly to the customer's source account without requiring manual claim filing.
+3. Merchant Settlement Exception:
+   If a UPI transaction status is 'Pending' or 'U19' (deemed success at NPCI but unconfirmed by aggregator), merchant funds are held in the escrow clearing pool. Settlement is frozen until the definitive status ping is confirmed via UPI Switch Reconciliation at 23:59 IST daily.
+4. Auto-Refund Protocol:
+   If confirmation is not received within 24 hours of initiation, the gateway triggers an automated webhook event `payment.failed.auto_reversed` and issues a credit note against the merchant ledger.
+
+---
+
+## POLICY SECTION 2: CARD CHARGEBACK ARBITRATION & EVIDENCE SUBMISSION
+1. Dispute Lifecycle & Stages:
+   - Stage 1 (Retrieval Request / First Chargeback): The issuing bank files a formal dispute under Reason Codes (e.g., Visa 10.4 / Mastercard 4837 for Fraudulent Transaction, or Visa 13.1 for Merchandise Not Received).
+   - Stage 2 (Pre-Arbitration): Merchant disputes the chargeback with proof of fulfillment.
+   - Stage 3 (Arbitration): Network committee issues a final, non-appealable verdict.
+2. Evidence Submission Window:
+   Merchants must upload compelling evidence via the Gateway Dashboard within 7 calendar days of chargeback notice. Late submissions result in automatic forfeiture of the disputed amount plus an non-refundable administrative processing fee of ₹450 + GST.
+3. Compelling Evidence Criteria:
+   - Digital Goods: Server delivery logs, SHA-256 transaction hash, verified customer IP address, and OTP verification timestamp matching 3DS 2.0 protocol.
+   - Physical Goods: Signed Proof of Delivery (PoD) from an authorized 3PL courier with GPS drop-off coordinates matching the billing address.
+4. Liability Shift:
+   Transactions authenticated with Two-Factor Authentication (3D Secure / OTP) shift fraud liability to the issuing cardholder bank, exempting the merchant from 10.4 fraud chargeback deductions.
+
+---
+
+## POLICY SECTION 3: MERCHANT RISK RESERVES & SETTLEMENT HOLDS
+1. Trigger Conditions for Risk Holds:
+   A rolling reserve or settlement hold is automatically enforced on merchant payouts if any of the following threshold limits are breached within a rolling 30-day window:
+   - Chargeback-to-Transaction Ratio (CTR) exceeds 0.9% of total transaction volume.
+   - Gross Merchandise Value (GMV) spikes by more than 300% week-over-week without prior operational risk clearance.
+   - Refund rate exceeds 8% across consecutive settlement cycles.
+2. Reserve Mechanics:
+   - Standard Rolling Reserve: 10% of gross daily settlement is withheld for a period of 90 to 180 calendar days to hedge prospective chargeback liability.
+   - Hard Settlement Freeze: 100% of payout disbursal is blocked if the anti-money laundering (AML) heuristic flags velocity anomalies or unverified bank account updates.
+3. Dispute & Reserve Release Process:
+   To request a reserve release or review, merchants must submit 3 months of audited GST returns, bank statements, and a business continuity declaration. No manual override is permitted by support representatives without Level-3 Risk Officer cryptographic sign-off.
+
+---
+
+## POLICY SECTION 4: SETTLEMENT SCHEDULES & INSTANT DISBURSAL SLAS
+1. Standard Settlement Cycle:
+   Standard merchant settlements operate on a T+2 business day cycle (excluding second/fourth Saturdays, Sundays, and RTGS holidays). Net settlements are disbursed into the registered nodal/current account by 14:00 IST on T+2.
+2. Instant Settlement SLA:
+   - Merchants eligible for Razorpay Instant Settlements receive funds within 15 minutes of transaction capture, 24x7x365, via IMPS/NEFT rails.
+   - Maximum single instant payout limit is capped at ₹5,00,000 per transaction batch.
+3. Settlement Fees & Deductions:
+   Standard Merchant Discount Rate (MDR) of 2.0% + GST applies to Credit Card transactions. Instant settlement carries an additional convenience surcharge of 0.15% per batch transfer.
+4. Failed Payout Retries:
+   If an IMPS/RTGS payout fails due to core banking system (CBS) downtime or NPCI network drop, the gateway initiates exponential backoff retries at intervals of 5 minutes, 15 minutes, and 60 minutes before falling back to manual treasury review.
