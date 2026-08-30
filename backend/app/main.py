@@ -283,7 +283,7 @@ def chat_endpoint(
         retrieved_docs = []
         if strategy in ["vector", "both"]:
             try:
-                vector_docs = vector_retriever.query(query, n_results=4, filters={"session_id": session_id}, tracker=tracker)
+                vector_docs = vector_retriever.query(query, n_results=4, tracker=tracker)
                 retrieved_docs.extend(vector_docs)
             except Exception as e:
                 logger.error(f"Vector retriever query failed: {e}")

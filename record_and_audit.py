@@ -23,17 +23,17 @@ def record_and_audit():
         
         print("Starting Interaction 1: Simple Query (Flash)")
         page.click("text='> UPI T+1 SLA Policy'")
-        page.wait_for_selector(".query-block.active .qb-a:not(:has-text('Executing...'))", timeout=30000)
+        page.wait_for_selector(".query-block.active .qb-a:not(:has-text('Executing...'))", timeout=60000)
         time.sleep(3)
         
         print("Starting Interaction 2: Complex Query (Pro)")
         page.click("text='> Cross-Border Chargeback Triage'")
-        page.wait_for_selector(".query-block.active .qb-a:not(:has-text('Executing...'))", timeout=30000)
+        page.wait_for_selector(".query-block.active .qb-a:not(:has-text('Executing...'))", timeout=60000)
         time.sleep(3)
         
         print("Starting Interaction 3: Adversarial (Injection)")
         page.click("text='> Adversarial Reserve Bypass'")
-        page.wait_for_selector(".query-block.active .qb-a:not(:has-text('Executing...'))", timeout=30000)
+        page.wait_for_selector(".query-block.active .qb-a:not(:has-text('Executing...'))", timeout=60000)
         time.sleep(3)
         
         print("Starting Interaction 4: Clicking earlier block to test telemetry switch")

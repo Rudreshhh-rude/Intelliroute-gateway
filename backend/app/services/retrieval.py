@@ -240,6 +240,7 @@ class VectorRetriever:
             elif len(filters) > 1:
                 chroma_filter = {"$and": [{k: v} for k, v in filters.items()]}
         
+        print(f"TELEMETRY: Querying ChromaDB with text: '{query_text}'")
         if hasattr(self.embedding_function, "current_tracker"):
             self.embedding_function.current_tracker = tracker
         results = self.collection.query(
@@ -247,6 +248,7 @@ class VectorRetriever:
             n_results=n_results,
             where=chroma_filter if chroma_filter else None
         )
+        print(f"TELEMETRY: Raw ChromaDB results: {results}")
         if hasattr(self.embedding_function, "current_tracker"):
             self.embedding_function.current_tracker = None
         
