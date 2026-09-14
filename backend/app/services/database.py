@@ -255,7 +255,7 @@ def trim_chat_messages(session_id: str, keep_last: int = 4):
             ORDER BY timestamp DESC 
             LIMIT 1 OFFSET ?
             """,
-            (session_id, keep_last - 1)
+            (session_id, keep_last)
         )
         row = cursor.fetchone()
         if row:
