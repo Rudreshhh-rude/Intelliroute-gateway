@@ -7,8 +7,10 @@ from typing import Dict, Tuple
 try:
     import redis
     REDIS_AVAILABLE = True
+    RedisExceptions = (redis.RedisError, redis.ConnectionError)
 except ImportError:
     REDIS_AVAILABLE = False
+    RedisExceptions = Exception
 
 logger = logging.getLogger("intelliroute.rate_limiter")
 
@@ -82,14 +84,14 @@ class RateLimiter:
                 r.ping()
                 self.redis_backend = RedisRateLimiter(r, capacity, refill_rate)
                 logger.info("Successfully connected to Redis. Using RedisRateLimiter.")
-            except Exception as e:
+            except RedisExceptions as e:
                 logger.warning(f"Failed to connect to Redis at {redis_url}: {e}. Falling back to MemoryRateLimiter.")
 
     def is_allowed(self, api_key: str) -> Tuple[bool, float]:
         if self.redis_backend:
             try:
                 return self.redis_backend.is_allowed(api_key)
-            except Exception as e:
+            except RedisExceptions as e:
                 logger.error(f"Redis rate limiting failed: {e}. Falling back to memory.")
         
         with self.lock:
