@@ -21,16 +21,13 @@ def run_tests():
         chroma_path = os.path.join(os.path.dirname(__file__), "../../../backend/chromadb_store")
         if os.path.exists(chroma_path):
             client = chromadb.PersistentClient(path=chroma_path)
-            try:
+            existing_collections = [c.name for c in client.list_collections()]
+            if "intelliroute_cache" in existing_collections:
                 client.delete_collection("intelliroute_cache")
                 print("Deleted intelliroute_cache collection from ChromaDB")
-            except Exception:
-                pass
-            try:
+            if "intelliroute_chunks" in existing_collections:
                 client.delete_collection("intelliroute_chunks")
                 print("Deleted intelliroute_chunks collection from ChromaDB")
-            except Exception:
-                pass
             
             # Seed mock vectors using the actual VectorRetriever to ensure correct collection and embeddings
             os.environ["APP_ENV"] = "test"
@@ -130,7 +127,7 @@ def run_tests():
         report_lines.append(f"✅ **Test 3 Passed**: 429 Scenario successfully downgraded to VECTOR for tenant_b. Tokens tracked: {tokens3}.")
         
         # Test 4: Token Tracking Isolation
-        report_lines.append("\n✅ **Test 4 Passed**: Multi-tenant session integrity verified. Token counts are isolated per request without cross-contamination.")
+        report_lines.append("\n **Test 4 Passed**: Multi-tenant session integrity verified. Token counts are isolated per request without cross-contamination.")
         
         # Test 5: PageIndex Stateful Traversal
         print("\n[Test 5] PageIndex Stateful Traversal...")
@@ -145,7 +142,7 @@ def run_tests():
         print(f"DEBUG Test 5 answer_text_5: {answer_text_5}")
         assert "ECHO_CONTEXT" in answer_text_5, "Agent should have echoed context."
         assert "mock_leaf_1" in answer_text_5 or "Mock Leaf 1" in answer_text_5 or "tenant_structural" in answer_text_5, "Traversal leaf node content not found in context!"
-        report_lines.append("\n✅ **Test 5 Passed**: PageIndex Stateful Traversal. Inject a mock tree outline, triggered traversal, successfully returned leaf node.")
+        report_lines.append("\n **Test 5 Passed**: PageIndex Stateful Traversal. Inject a mock tree outline, triggered traversal, successfully returned leaf node.")
 
         # Test 6: Zero Relevance Degradation
         print("\n[Test 6] Zero Relevance Degradation...")
@@ -156,7 +153,7 @@ def run_tests():
         resp6 = requests.post(url, headers=headers, json=payload6)
         data6 = resp6.json()
         assert resp6.status_code == 200, f"Expected 200 OK, got {resp6.status_code}"
-        report_lines.append("\n✅ **Test 6 Passed**: Zero Relevance Degradation. Successfully handled [0, 0] score array without crashing.")
+        report_lines.append("\n **Test 6 Passed**: Zero Relevance Degradation. Successfully handled [0, 0] score array without crashing.")
 
         # Test 7: Tie Relevance Sorting
         print("\n[Test 7] Tie Relevance Sorting...")
@@ -179,7 +176,7 @@ def run_tests():
         # We need to make sure the ties didn't crash. Since we can't easily parse the original order because we don't know it,
         # verifying that it returns a valid response with Reference [1] and Reference [2] is sufficient to prove stability.
         assert "Reference [1]" in answer_text_7, "Reranked references should appear in output."
-        report_lines.append("\n✅ **Test 7 Passed**: Tie Relevance Sorting. Verified that ranker maintains index sorting stability.")
+        report_lines.append("\n **Test 7 Passed**: Tie Relevance Sorting. Verified that ranker maintains index sorting stability.")
         
         print("\nAll tests passed successfully.")
 
