@@ -3,6 +3,7 @@ from typing import Dict, Any, List, Tuple, Optional
 from pydantic import BaseModel
 from backend.app.core.config import settings
 from backend.app.services.retrieval import get_genai_client, _parse_json_response, _call_gemini_with_retry
+from google.genai.errors import APIError
 
 logger = logging.getLogger("intelliroute.routing")
 
@@ -166,9 +167,8 @@ Format output as raw JSON only.
                 tracker=local_tracker
             )
             latency_sec = time.time() - start_time
-        except Exception as e:
-            error_str = str(e).lower()
-            if "404" in error_str or "429" in error_str or "not found" in error_str or "exhausted" in error_str:
+        except APIError as e:
+            if getattr(e, 'code', None) in (404, 429, 503):
                 logger.warning(f"Fallback Triggered: {chosen_model} -> {self.model_flash} due to error: {e}")
                 reasoning += f" | Fallback Triggered: {chosen_model} -> {self.model_flash} due to API error."
                 chosen_model = self.model_flash
