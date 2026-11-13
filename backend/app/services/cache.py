@@ -31,13 +31,14 @@ class SemanticCache:
         Returns (cached_response, similarity_score) if hit, else (None, None).
         """
         try:
-            # Query the collection for 1 match
+            # Query the collection for 1 match with session_id metadata filtering
             if hasattr(self.embedding_function, "current_tracker"):
                 self.embedding_function.current_tracker = tracker
+            where_filter = {"session_id": session_id} if session_id else None
             results: QueryResult = self.collection.query(
                 query_texts=[query],
                 n_results=1,
-                where={"session_id": session_id}
+                where=where_filter
             )
             if hasattr(self.embedding_function, "current_tracker"):
                 self.embedding_function.current_tracker = None

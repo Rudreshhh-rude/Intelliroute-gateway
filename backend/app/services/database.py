@@ -26,7 +26,7 @@ def db_session():
     finally:
         conn.close()
 
-def init_db(default_admin_key: str):
+def init_db(default_admin_key: Optional[str] = None):
     """Initializes database tables and seeds a default Admin API key if empty."""
     print(f"DEBUG: init_db called with DB_FILE = {DB_FILE}", flush=True)
     logger.info(f"Initializing SQLite database at: {DB_FILE}")
@@ -84,14 +84,21 @@ def init_db(default_admin_key: str):
         
         conn.commit()
         
+        # Ensure Gemini API key is never stored in api_keys
+        gemini_key = os.getenv("GEMINI_API_KEY")
+        if gemini_key:
+            cursor.execute("DELETE FROM api_keys WHERE key = ?", (gemini_key,))
+            conn.commit()
+
         # Seed default admin key if table is completely empty
         cursor.execute("SELECT COUNT(*) FROM api_keys")
         count = cursor.fetchone()[0]
-        if count == 0 and default_admin_key:
-            logger.info(f"Seeding default Admin API key: {default_admin_key[:8]}...")
+        admin_key = default_admin_key or os.getenv("ADMIN_API_KEY", "admin-default-key")
+        if count == 0 and admin_key:
+            logger.info("Seeding default Admin API key...")
             cursor.execute(
                 "INSERT INTO api_keys (key, role, status, created_at) VALUES (?, ?, ?, ?)",
-                (default_admin_key, "Admin", "active", time.time())
+                (admin_key, "Admin", "active", time.time())
             )
             conn.commit()
 
