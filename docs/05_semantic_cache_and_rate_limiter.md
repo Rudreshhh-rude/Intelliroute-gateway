@@ -3,17 +3,18 @@
 ## Overview
 
 The **Semantic Cache** and **Token Rate Limiter** protect system responsiveness and budget integrity under heavy enterprise traffic:
-1. **Semantic Cache**: Intercepts redundant queries by computing cosine similarity against historical query-response pairs.
-2. **Token Rate Limiter**: Enforces per-API-key request frequency limits using a Token Bucket algorithm backed by Redis (or an in-memory fallback).
 
----
+1. **Semantic Cache**: Intercepts redundant queries by computing cosine similarity against historical query-response pairs.
+1. **Token Rate Limiter**: Enforces per-API-key request frequency limits using a Token Bucket algorithm backed by Redis (or an in-memory fallback).
+
+______________________________________________________________________
 
 ## Key Modules & Code Source
 
-* **Semantic Cache**: [backend/app/services/cache.py](file:///c:/PROJECTS/intelliroute/backend/app/services/cache.py)
-* **Rate Limiter**: [backend/app/services/rate_limiter.py](file:///c:/PROJECTS/intelliroute/backend/app/services/rate_limiter.py)
+- **Semantic Cache**: \[backend/app/services/cache.py\](file:///c:/PROJECTS/intelliroute/backend/app/services/cache.py)
+- **Rate Limiter**: \[backend/app/services/rate_limiter.py\](file:///c:/PROJECTS/intelliroute/backend/app/services/rate_limiter.py)
 
----
+______________________________________________________________________
 
 ## 1. Semantic Cache (`SemanticCache`)
 
@@ -35,14 +36,14 @@ flowchart TD
 
 ### Technical Details
 
-* **Vector Collection**: Dedicated ChromaDB collection `intelliroute_cache`.
-* **Distance Metric**: Configured with `hnsw:space: cosine`.
-* **Cosine Similarity Formula**:
-  $$\text{Similarity} = 1.0 - \text{Cosine Distance}$$
-* **Threshold**: Default `0.85`. Queries matching with similarity $\ge 0.85$ bypass RAG retrieval and LLM model invocation entirely.
-* **Eviction Policy**: Enforces maximum cache capacity (`max_size=1000`). When total count exceeds `max_size`, queries metadata timestamps, sorts items ascending (oldest first), and evicts stale records.
+- **Vector Collection**: Dedicated ChromaDB collection `intelliroute_cache`.
+- **Distance Metric**: Configured with `hnsw:space: cosine`.
+- **Cosine Similarity Formula**:
+  $$\\text{Similarity} = 1.0 - \\text{Cosine Distance}$$
+- **Threshold**: Default `0.85`. Queries matching with similarity $\\ge 0.85$ bypass RAG retrieval and LLM model invocation entirely.
+- **Eviction Policy**: Enforces maximum cache capacity (`max_size=1000`). When total count exceeds `max_size`, queries metadata timestamps, sorts items ascending (oldest first), and evicts stale records.
 
----
+______________________________________________________________________
 
 ## 2. Token Bucket Rate Limiter (`RateLimiter`)
 
@@ -50,9 +51,9 @@ Implements per-API-key rate limiting to prevent API abuse and quota exhaustion.
 
 ### Algorithm Specifications
 
-* **Burst Limit (Capacity)**: 60 tokens (allows up to 60 immediate requests).
-* **Refill Rate**: 1 token per second.
-* **Cost Per Request**: 1.0 token.
+- **Burst Limit (Capacity)**: 60 tokens (allows up to 60 immediate requests).
+- **Refill Rate**: 1 token per second.
+- **Cost Per Request**: 1.0 token.
 
 ### Hybrid Architecture
 
@@ -69,6 +70,7 @@ flowchart TD
 ```
 
 #### A. Distributed Redis Backend (`RedisRateLimiter`)
+
 Executes an atomic Lua script on a Redis instance (`REDIS_URL` environment variable):
 
 ```lua
@@ -95,4 +97,5 @@ return {allowed, tostring(tokens)}
 ```
 
 #### B. Local Memory Fallback (`TokenBucket`)
+
 If Redis is unavailable, falls back to a thread-safe Python dictionary (`self.buckets`) where each key's `TokenBucket` is guarded by `threading.Lock`.

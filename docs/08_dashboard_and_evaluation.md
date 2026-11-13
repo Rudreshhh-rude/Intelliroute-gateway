@@ -4,21 +4,21 @@
 
 IntelliRoute includes an **Embedded Observability Dashboard SPA** served directly from FastAPI, alongside an **Automated Evaluation Benchmark Suite** (`run_evaluation.py`) for system verification and performance reporting.
 
----
+______________________________________________________________________
 
 ## Key Modules & Code Source
 
-* **Dashboard SPA**: `get_dashboard_ui()` in [backend/app/main.py](file:///c:/PROJECTS/intelliroute/backend/app/main.py#L324-L1008)
-* **Evaluation Suite**: [backend/app/tests/run_evaluation.py](file:///c:/PROJECTS/intelliroute/backend/app/tests/run_evaluation.py)
-* **Report Output**: [evaluation_report.md](file:///c:/PROJECTS/intelliroute/evaluation_report.md)
+- **Dashboard SPA**: `get_dashboard_ui()` in \[backend/app/main.py\](file:///c:/PROJECTS/intelliroute/backend/app/main.py#L324-L1008)
+- **Evaluation Suite**: \[backend/app/tests/run_evaluation.py\](file:///c:/PROJECTS/intelliroute/backend/app/tests/run_evaluation.py)
+- **Report Output**: \[evaluation_report.md\](file:///c:/PROJECTS/intelliroute/evaluation_report.md)
 
----
+______________________________________________________________________
 
 ## 1. Embedded Glassmorphic Observability Dashboard SPA
 
 The dashboard is served directly from the FastAPI root endpoint (`GET /`) as an `HTMLResponse`, eliminating cross-origin resource sharing (CORS) complexity and multi-origin latency.
 
-```
+```text
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
 │  IntelliRoute Assistant Panel                             🟢 System Online            │
 ├──────────────────────────┬───────────────────────────────┬─────────────────────────────┤
@@ -39,17 +39,18 @@ The dashboard is served directly from the FastAPI root endpoint (`GET /`) as an 
 ```
 
 ### UI Features & Design Aesthetics
-* **Theme**: Modern dark mode styled with HSL colors (`--bg-base: #020617`, `--card-bg: rgba(15, 23, 42, 0.45)`).
-* **Typography**: Outfit and Space Grotesk Google Fonts.
-* **Glassmorphism**: Backdrop filters (`backdrop-filter: blur(12px)`).
-* **Widgets**:
-  1. **Document Upload**: Drag-and-drop file uploader calling `POST /api/ingest`.
-  2. **Ingested Files Listing**: Dynamic list calling `GET /api/documents`.
-  3. **Interactive Chat Container**: Displays message history, routing reasoning blocks, latency, token counts, and cost badges calling `POST /api/chat`.
-  4. **Metrics KPI Cards**: Total session cost, average response latency, total API calls, and cache hit rate percentage calling `GET /api/metrics`.
-  5. **Transaction Log Grid**: Live feed of recent routing decisions calling `GET /api/metrics/transactions`.
 
----
+- **Theme**: Modern dark mode styled with HSL colors (`--bg-base: #020617`, `--card-bg: rgba(15, 23, 42, 0.45)`).
+- **Typography**: Outfit and Space Grotesk Google Fonts.
+- **Glassmorphism**: Backdrop filters (`backdrop-filter: blur(12px)`).
+- **Widgets**:
+  1. **Document Upload**: Drag-and-drop file uploader calling `POST /api/ingest`.
+  1. **Ingested Files Listing**: Dynamic list calling `GET /api/documents`.
+  1. **Interactive Chat Container**: Displays message history, routing reasoning blocks, latency, token counts, and cost badges calling `POST /api/chat`.
+  1. **Metrics KPI Cards**: Total session cost, average response latency, total API calls, and cache hit rate percentage calling `GET /api/metrics`.
+  1. **Transaction Log Grid**: Live feed of recent routing decisions calling `GET /api/metrics/transactions`.
+
+______________________________________________________________________
 
 ## 2. Automated Evaluation Suite (`run_evaluation.py`)
 
@@ -90,6 +91,6 @@ EVAL_QUERIES = [
 ### Benchmark Workflow
 
 1. **Test Document Creation**: Creates a mock Markdown manual (`test_data/eval_manual.md`).
-2. **Ingestion**: Posts file to `http://localhost:8000/api/ingest`.
-3. **Paced Query Execution**: Iterates over `EVAL_QUERIES` with 5-second sleep intervals to respect API quotas.
-4. **Report Generation**: Calculates total cost, average latency, total tokens, model distribution, and cache hit percentage, writing a Markdown report to [evaluation_report.md](file:///c:/PROJECTS/intelliroute/evaluation_report.md).
+1. **Ingestion**: Posts file to `http://localhost:8000/api/ingest`.
+1. **Paced Query Execution**: Iterates over `EVAL_QUERIES` with 5-second sleep intervals to respect API quotas.
+1. **Report Generation**: Calculates total cost, average latency, total tokens, model distribution, and cache hit percentage, writing a Markdown report to \[evaluation_report.md\](file:///c:/PROJECTS/intelliroute/evaluation_report.md).

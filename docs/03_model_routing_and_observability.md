@@ -4,14 +4,14 @@
 
 The **Model Router** is the centerpiece of IntelliRoute's cost optimization architecture. It dynamically audits incoming user queries and routes simple factual questions to fast, inexpensive models while reserving premium reasoning models for complex analytical tasks. Every transaction tracks token usage, latency, and dollar cost in real time.
 
----
+______________________________________________________________________
 
 ## Key Modules & Code Source
 
-* **Source File**: [backend/app/services/routing.py](file:///c:/PROJECTS/intelliroute/backend/app/services/routing.py)
-* **Configuration**: `MODEL_NAME_FLASH`, `MODEL_NAME_PRO` in [backend/app/core/config.py](file:///c:/PROJECTS/intelliroute/backend/app/core/config.py)
+- **Source File**: \[backend/app/services/routing.py\](file:///c:/PROJECTS/intelliroute/backend/app/services/routing.py)
+- **Configuration**: `MODEL_NAME_FLASH`, `MODEL_NAME_PRO` in \[backend/app/core/config.py\](file:///c:/PROJECTS/intelliroute/backend/app/core/config.py)
 
----
+______________________________________________________________________
 
 ## Model Classification Logic
 
@@ -30,15 +30,18 @@ flowchart TD
 ### Classification Rules
 
 1. **Simple Queries** (`simple`):
-   * Definition lookups, factual extractions, short summaries of single topics, greetings.
-   * *Example*: *"What is the refill rate of the rate limiter?"*
-   * *Target Model*: `gemini-2.5-flash`
-2. **Complex Queries** (`complex`):
-   * Ambiguous prompts, synthesis across multiple sections, multi-step code generation, logical reasoning, troubleshooting.
-   * *Example*: *"Compare role-based access control with standard writer roles and write a python script to implement it."*
-   * *Target Model*: `gemini-2.5-pro`
 
----
+- Definition lookups, factual extractions, short summaries of single topics, greetings.
+- *Example*: *"What is the refill rate of the rate limiter?"*
+- *Target Model*: `gemini-2.5-flash`
+
+2. **Complex Queries** (`complex`):
+
+- Ambiguous prompts, synthesis across multiple sections, multi-step code generation, logical reasoning, troubleshooting.
+- *Example*: *"Compare role-based access control with standard writer roles and write a python script to implement it."*
+- *Target Model*: `gemini-2.5-pro`
+
+______________________________________________________________________
 
 ## Cost Calculation Model (`TokenTracker`)
 
@@ -58,11 +61,12 @@ class TokenTracker:
         self.cost_usd += (pt * pricing["input"]) + (ct * pricing["output"])
 ```
 
----
+______________________________________________________________________
 
 ## Data Models & Observability Registry
 
 ### 1. `RouteMetrics`
+
 ```python
 class RouteMetrics(BaseModel):
     query: str
@@ -77,7 +81,8 @@ class RouteMetrics(BaseModel):
 ```
 
 ### 2. `ObservabilityRegistry`
+
 Directs transaction logs to SQLite database table `route_metrics` via `database.log_route_metrics()` and exposes aggregation methods:
 
-* `log_transaction(metrics: RouteMetrics)`: Inserts a single transaction record and logs summary metrics.
-* `get_summary()`: Computes total queries, total cost USD, average latency, total tokens, simple vs complex counts, and model distribution statistics directly via SQL aggregate queries.
+- `log_transaction(metrics: RouteMetrics)`: Inserts a single transaction record and logs summary metrics.
+- `get_summary()`: Computes total queries, total cost USD, average latency, total tokens, simple vs complex counts, and model distribution statistics directly via SQL aggregate queries.
