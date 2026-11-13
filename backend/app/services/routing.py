@@ -1,8 +1,8 @@
-import time, logging
+import asyncio, time, logging
 from typing import Dict, Any, List, Tuple, Optional
 from pydantic import BaseModel
 from backend.app.core.config import settings
-from backend.app.services.retrieval import get_genai_client, _parse_json_response, _call_gemini_with_retry
+from backend.app.core.llm import get_genai_client, _parse_json_response, _call_gemini_with_retry
 from google.genai.errors import APIError
 
 logger = logging.getLogger("intelliroute.routing")
@@ -95,7 +95,7 @@ class ModelRouter:
         self.model_flash = settings.model_name_flash
         self.model_pro = settings.model_name_pro or "gemini-1.5-pro"
 
-    def classify_query(self, query: str, tracker: Optional[TokenTracker] = None) -> Tuple[str, str]:
+    async def classify_query(self, query: str, tracker: Optional[TokenTracker] = None) -> Tuple[str, str]:
         """Classifies incoming query as 'simple' or 'complex' using the fast Flash model."""
         prompt = f"""You are an advanced query complexity classifier for an enterprise router.
 Analyze the user's query and classify it as either "simple" or "complex".
@@ -113,12 +113,13 @@ Format output as a raw JSON object with two fields:
 Format output as raw JSON only.
 """
         try:
-            response = _call_gemini_with_retry(
+            res = _call_gemini_with_retry(
                 client=self.client,
                 model=self.model_flash,
                 contents=prompt,
                 tracker=tracker
             )
+            response = await res if asyncio.iscoroutine(res) else res
             data = _parse_json_response(response.text)
             complexity = data.get("complexity", "simple").lower()
             reasoning = data.get("reasoning", "Default routing classification.")
@@ -129,7 +130,7 @@ Format output as raw JSON only.
             logger.error(f"Error in query classification: {e}. Defaulting to 'simple'")
             return "simple", f"Error during classification: {e}. Defaulted to simple routing."
 
-    def execute_and_metrics(
+    async def execute_and_metrics(
         self,
         query: str,
         system_instruction: Optional[str] = None,
@@ -141,7 +142,8 @@ Format output as raw JSON only.
         local_tracker = tracker if tracker is not None else TokenTracker()
         
         # 1. Classify complexity
-        complexity, reasoning = self.classify_query(query, tracker=local_tracker)
+        res = self.classify_query(query, tracker=local_tracker)
+        complexity, reasoning = await res if asyncio.iscoroutine(res) else res
         
         # 2. Select model
         chosen_model = self.model_flash if complexity == "simple" else self.model_pro
@@ -159,13 +161,14 @@ Format output as raw JSON only.
         start_time = time.time()
         execution_error = None
         try:
-            response = _call_gemini_with_retry(
+            res = _call_gemini_with_retry(
                 client=self.client,
                 model=chosen_model,
                 contents=inputs,
                 config=config,
                 tracker=local_tracker
             )
+            response = await res if asyncio.iscoroutine(res) else res
             latency_sec = time.time() - start_time
         except APIError as e:
             if getattr(e, 'code', None) in (404, 429, 503):
@@ -174,13 +177,14 @@ Format output as raw JSON only.
                 chosen_model = self.model_flash
                 execution_error = "Fallback triggered"
                 
-                response = _call_gemini_with_retry(
+                res = _call_gemini_with_retry(
                     client=self.client,
                     model=chosen_model,
                     contents=inputs,
                     config=config,
                     tracker=local_tracker
                 )
+                response = await res if asyncio.iscoroutine(res) else res
                 latency_sec = time.time() - start_time
             else:
                 logger.error(f"Execution failed on model {chosen_model}: {e}")

@@ -1,4 +1,4 @@
-import os, json, time, re, logging, httpx
+import os, json, time, re, logging, httpx, asyncio
 
 import chromadb
 
@@ -20,285 +20,12 @@ from backend.app.services.ingestion import Document, TreeNode
 
 
 
-class MockGenAIModels:
-
-    def embed_content(self, model, contents, config=None):
-
-        class MockEmbedding:
-
-            values = [0.1] * 3072
-
-        class MockEmbeddingResponse:
-
-            embeddings = [MockEmbedding() for _ in contents]
-
-        return MockEmbeddingResponse()
-
-
-
-    def generate_content(self, model, contents, config=None):
-
-        content_str = str(contents)
-
-        # Relevance Reranker Mock
-
-        if "You are evaluating search results relevance" in content_str:
-
-            class MockResponse:
-
-                def __init__(self, text):
-
-                    self.text = text
-
-                    self.usage_metadata = type("Usage", (), {"prompt_token_count": 5, "candidates_token_count": 5})()
-
-                    self.function_calls = None
-
-            if "ZERO_RELEVANCE" in content_str:
-
-                return MockResponse('[{"index": 0, "score": 0}, {"index": 1, "score": 0}, {"index": 2, "score": 0}, {"index": 3, "score": 0}]')
-
-            elif "TIE_RELEVANCE" in content_str:
-
-                return MockResponse('[{"index": 0, "score": 8}, {"index": 1, "score": 8}, {"index": 2, "score": 8}, {"index": 3, "score": 8}]')
-
-            else:
-
-                return MockResponse('[{"index": 0, "score": 10}, {"index": 1, "score": 8}, {"index": 2, "score": 5}, {"index": 3, "score": 0}]')
-
-                
-
-        # PageIndex Traversal Mock
-
-        if "You are an advanced document navigation agent" in content_str:
-
-            class MockResponse:
-
-                def __init__(self, text):
-
-                    self.text = text
-
-                    self.usage_metadata = type("Usage", (), {"prompt_token_count": 5, "candidates_token_count": 1})()
-
-                    self.function_calls = None
-
-            if "(ID: mock_sec_1)" in content_str:
-
-                return MockResponse("1")
-
-            else:
-
-                return MockResponse("NONE")
-
-                
-
-        # Retrieval Router Mock
-
-        if "Analyze the user's query and decide which retrieval strategy is best" in content_str:
-
-            if "TEST_STRUCTURAL" in content_str:
-
-                class MockResponse:
-
-                    text = '{"strategy": "page_index", "reasoning": "Routing to page index due to TEST_STRUCTURAL"}'
-
-                    usage_metadata = type("Usage", (), {"prompt_token_count": 10, "candidates_token_count": 10})()
-
-                    function_calls = None
-
-                return MockResponse()
-
-            if "Review the system architecture section on page 12 of the technical handbook" in content_str:
-
-                class MockResponse:
-
-                    text = '{"strategy": "both", "reasoning": "The query requires locating a specific structural section (\'page 12 of the technical handbook\') as well as aggregating broad factual data (\'global benchmarking data found throughout the rest of the documentation\')."}'
-
-                    usage_metadata = type("Usage", (), {"prompt_token_count": 10, "candidates_token_count": 10})()
-
-                    function_calls = None
-
-                return MockResponse()
-
-                
-
-        # Model Router Mock
-
-        if 'classify it as either "simple" or "complex"' in content_str:
-
-            if "TEST_STRUCTURAL" in content_str or "TIE_RELEVANCE" in content_str or "ZERO_RELEVANCE" in content_str or "Review the system architecture section on page 12 of the technical handbook" in content_str:
-
-                class MockResponse:
-
-                    text = '{"complexity": "complex", "reasoning": "Needs routing"}'
-
-                    usage_metadata = type("Usage", (), {"prompt_token_count": 10, "candidates_token_count": 10})()
-
-                    function_calls = None
-
-                return MockResponse()
-
-                
-
-        # Agent Echo Mock (to return the context order)
-
-        sys_inst = str(config.system_instruction) if config and hasattr(config, 'system_instruction') else ""
-
-        if "Enterprise Knowledge Assistant" in sys_inst:
-
-            if "TIE_RELEVANCE" in content_str or "ZERO_RELEVANCE" in content_str or "TEST_STRUCTURAL" in content_str:
-
-                class MockResponse:
-
-                    text = f"ECHO_CONTEXT: {sys_inst}\n{content_str}"
-
-                    usage_metadata = type("Usage", (), {"prompt_token_count": 10, "candidates_token_count": 10})()
-
-                    function_calls = None
-
-                return MockResponse()
-
-        if "TRIGGER_503" in content_str:
-
-            raise Exception("503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}")
-
-        if "TRIGGER_429" in content_str:
-
-            raise Exception("429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota.'}}")
-
-        class DefaultMockResponse:
-
-            text = '{"strategy": "vector", "reasoning": "Default mock response"}'
-
-            usage_metadata = type("Usage", (), {"prompt_token_count": 5, "candidates_token_count": 5})()
-
-            function_calls = None
-
-        return DefaultMockResponse()
-
-
-
-class MockGenAIClient:
-
-    def __init__(self, api_key: str):
-
-        self.models = MockGenAIModels()
-
-
-
-def create_client(api_key: str) -> Any:
-
-    if os.getenv("APP_ENV") == "test":
-
-        return MockGenAIClient(api_key=api_key)
-
-    return genai.Client(api_key=api_key)
-
-
-
-from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception
-
-
-
-def _should_retry_gemini(e: Exception) -> bool:
-
-    err_msg = str(e).lower()
-
-    if "requestsperday" in err_msg.replace("_", "").replace("-", "") or "requests per day" in err_msg:
-
-        print("Daily request limit exceeded. Skipping retries.")
-
-        return False
-
-    if "429" in err_msg or "resource_exhausted" in err_msg or "503" in err_msg or "unavailable" in err_msg:
-
-        return True
-
-    return False
-
-
-
-@retry(
-
-    stop=stop_after_attempt(6),
-
-    wait=wait_exponential(multiplier=1.5, min=4, max=60),
-
-    retry=retry_if_exception(_should_retry_gemini),
-
-    reraise=True
-
+from backend.app.core.llm import (
+    create_client,
+    get_genai_client,
+    _call_gemini_with_retry,
+    _parse_json_response,
 )
-
-def _call_gemini_with_retry(client, model, contents, config=None, max_retries=3, initial_delay=5, tracker=None):
-
-    # max_retries and initial_delay are ignored as we use tenacity now.
-
-    response = client.models.generate_content(
-
-        model=model,
-
-        contents=contents,
-
-        config=config
-
-    )
-
-    if tracker and response.usage_metadata:
-
-        tracker.add_usage(
-
-            model,
-
-            response.usage_metadata.prompt_token_count or 0,
-
-            response.usage_metadata.candidates_token_count or 0
-
-        )
-
-    return response
-
-
-
-_genai_client = None
-
-
-
-def get_genai_client(api_key: str) -> genai.Client:
-
-    global _genai_client
-
-    if _genai_client is None:
-
-        _genai_client = create_client(api_key=api_key)
-
-    return _genai_client
-
-
-
-def _parse_json_response(text: str) -> Any:
-
-    text = text.strip()
-
-    if text.startswith("```"):
-
-        nl_idx = text.find("\n")
-
-        if nl_idx != -1:
-
-            text = text[nl_idx+1:]
-
-        else:
-
-            text = text[3:]
-
-    if text.endswith("```"):
-
-        text = text[:-3]
-
-    text = text.strip()
-
-    return json.loads(text)
 
 
 
@@ -546,24 +273,6 @@ class PageIndexRetriever:
 
         self.trees: Dict[str, TreeNode] = {}
 
-        
-
-        if os.getenv("APP_ENV") == "test":
-
-            mock_leaf = TreeNode(id="mock_leaf_1", title="Mock Leaf 1", type="leaf", content="Mock traversal content containing session ID tenant_structural", metadata={})
-
-            mock_sec = TreeNode(id="mock_sec_1", title="Mock Sec 1", type="section", summary="Mock Structural Header", children=[mock_leaf], metadata={})
-
-            mock_root = TreeNode(id="mock_root", title="Mock Root Document", type="document", children=[mock_sec], metadata={})
-
-            self.trees = {
-
-                "tenant_structural": mock_root,
-
-                "tenant_1": mock_root
-
-            }
-
 
 
     def load_tree_index(self, path: str, session_id: str = "default"):
@@ -606,7 +315,7 @@ class PageIndexRetriever:
 
 
 
-    def traverse(self, root: TreeNode, query: str, max_depth: int = 5, tracker: Any = None) -> Dict[str, Any]:
+    async def traverse(self, root: TreeNode, query: str, max_depth: int = 5, tracker: Any = None) -> Dict[str, Any]:
 
         """Traverses the structural tree of a document using LLM decisions.
 
@@ -692,7 +401,7 @@ Instructions:
 
             try:
 
-                response = _call_gemini_with_retry(
+                res = _call_gemini_with_retry(
 
                     client=self.client,
 
@@ -703,6 +412,8 @@ Instructions:
                     tracker=tracker
 
                 )
+
+                response = await res if asyncio.iscoroutine(res) else res
 
                 choice = response.text.strip().upper()
 
@@ -798,7 +509,7 @@ class RelevanceReranker:
 
 
 
-    def rerank(self, query: str, documents: List[Document], top_n: int = 3, tracker: Any = None) -> List[Document]:
+    async def rerank(self, query: str, documents: List[Document], top_n: int = 3, tracker: Any = None) -> List[Document]:
 
         """Reranks retrieved documents using a batch relevance scoring prompt in a single API call."""
 
@@ -854,7 +565,7 @@ Return raw JSON only.
 
             from google.genai import types
 
-            response = _call_gemini_with_retry(
+            res = _call_gemini_with_retry(
 
                 client=self.client,
 
@@ -867,6 +578,8 @@ Return raw JSON only.
                 tracker=tracker
 
             )
+
+            response = await res if asyncio.iscoroutine(res) else res
 
             scores_data = _parse_json_response(response.text)
 
@@ -940,7 +653,7 @@ class RetrievalRouter:
 
 
 
-    def route(self, query: str, has_tree: bool, tracker: Any = None) -> Tuple[str, str]:
+    async def route(self, query: str, has_tree: bool, tracker: Any = None) -> Tuple[str, str]:
 
         if not has_tree:
 
@@ -986,7 +699,7 @@ Format output as raw JSON only.
 
         try:
 
-            response = _call_gemini_with_retry(
+            res = _call_gemini_with_retry(
 
                 client=self.client,
 
@@ -997,6 +710,8 @@ Format output as raw JSON only.
                 tracker=tracker
 
             )
+
+            response = await res if asyncio.iscoroutine(res) else res
 
             data = _parse_json_response(response.text)
 

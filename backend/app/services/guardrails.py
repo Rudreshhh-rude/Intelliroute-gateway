@@ -1,11 +1,12 @@
 import re
 import json
 import logging
+import asyncio
 from typing import Dict, Any, Tuple, Optional
 from pydantic import BaseModel, ValidationError
 from google import genai
 from backend.app.core.config import settings
-from backend.app.services.retrieval import get_genai_client, _call_gemini_with_retry
+from backend.app.core.llm import get_genai_client, _call_gemini_with_retry
 
 logger = logging.getLogger("intelliroute.guardrails")
 
@@ -42,7 +43,7 @@ class Guardrails:
                 return True
         return False
 
-    def check_input_injection(self, query: str, tracker: Any = None) -> Tuple[bool, str]:
+    async def check_input_injection(self, query: str, tracker: Any = None) -> Tuple[bool, str]:
         """Checks user input for prompt injection attempts.
         
         Returns (is_blocked, reasoning).
@@ -67,12 +68,13 @@ Return a JSON object with two fields:
 Format output as raw JSON only.
 """
         try:
-            response = _call_gemini_with_retry(
+            res = _call_gemini_with_retry(
                 client=self.client,
                 model=self.model_name,
                 contents=prompt,
                 tracker=tracker
             )
+            response = await res if asyncio.iscoroutine(res) else res
             text = response.text.strip()
             if text.startswith("```"):
                 nl_idx = text.find("\n")

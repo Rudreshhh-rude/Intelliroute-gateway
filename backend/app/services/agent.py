@@ -1,11 +1,11 @@
-import time, json, logging
+import asyncio, time, json, logging
 from typing import List, Dict, Any, Optional, Tuple
 from pydantic import BaseModel
 from google import genai
 from google.genai import types
 from backend.app.core.config import settings
-from backend.app.services.routing import ModelRouter, RouteMetrics, TokenTracker
-from backend.app.services.retrieval import get_genai_client, _call_gemini_with_retry
+from backend.app.services.routing import ModelRouter, RouteMetrics, TokenTracker, observability_registry
+from backend.app.core.llm import get_genai_client, _call_gemini_with_retry
 from backend.app.services import database
 
 logger = logging.getLogger("intelliroute.agent")
@@ -140,7 +140,7 @@ class ConversationMemory:
             return f"Previous conversation summary: {summary}\n"
         return ""
 
-    def trim_and_summarize(self, api_key: str, max_messages: int = 8):
+    async def trim_and_summarize(self, api_key: str, max_messages: int = 8):
         """Trims old messages if context gets too long, and generates a running summary."""
         messages = self.messages
         if len(messages) <= max_messages:
@@ -167,11 +167,12 @@ Generate only the summary paragraph.
 """
         try:
             client = get_genai_client(api_key)
-            response = _call_gemini_with_retry(
+            res = _call_gemini_with_retry(
                 client=client,
                 model=settings.model_name_flash,
                 contents=prompt
             )
+            response = await res if asyncio.iscoroutine(res) else res
             new_summary = response.text.strip()
             self.running_summary = new_summary
             logger.info(f"Memory trimmed. New running summary: '{new_summary}'")
@@ -189,7 +190,7 @@ class AgentEngine:
         self.client = get_genai_client(api_key)
         self.api_key = api_key
 
-    def run_agent_loop(
+    async def run_agent_loop(
         self,
         query: str,
         context: str,
@@ -203,7 +204,8 @@ class AgentEngine:
         """
         local_tracker = tracker if tracker is not None else TokenTracker()
         # 1. Query Router determines complexity first
-        complexity, reasoning = self.router.classify_query(query, tracker=local_tracker)
+        class_res = self.router.classify_query(query, tracker=local_tracker)
+        complexity, reasoning = await class_res if asyncio.iscoroutine(class_res) else class_res
         chosen_model = self.router.model_pro if complexity == "complex" else self.router.model_flash
         
         # 2. Select dynamic prompt system instruction
@@ -246,13 +248,14 @@ class AgentEngine:
         
         try:
             try:
-                response = _call_gemini_with_retry(
+                res = _call_gemini_with_retry(
                     client=self.client,
                     model=chosen_model,
                     contents=history_contents,
                     config=config,
                     tracker=local_tracker
                 )
+                response = await res if asyncio.iscoroutine(res) else res
             except Exception as e:
                 error_str = str(e).lower()
                 if "404" in error_str or "429" in error_str or "not found" in error_str or "exhausted" in error_str:
@@ -260,13 +263,14 @@ class AgentEngine:
                     reasoning += f" | Agent Fallback Triggered: {chosen_model} -> {self.router.model_flash} due to API error."
                     chosen_model = self.router.model_flash
                     
-                    response = _call_gemini_with_retry(
+                    res = _call_gemini_with_retry(
                         client=self.client,
                         model=chosen_model,
                         contents=history_contents,
                         config=config,
                         tracker=local_tracker
                     )
+                    response = await res if asyncio.iscoroutine(res) else res
                 else:
                     raise e
             
@@ -302,13 +306,14 @@ class AgentEngine:
                     )
                     
                     # Call Gemini again to compile the final answer
-                    response = _call_gemini_with_retry(
+                    res = _call_gemini_with_retry(
                         client=self.client,
                         model=chosen_model,
                         contents=history_contents,
                         config=config,
                         tracker=local_tracker
                     )
+                    response = await res if asyncio.iscoroutine(res) else res
                 else:
                     response_text = f"Error: Tool '{tool_name}' not found."
                     
@@ -337,7 +342,6 @@ class AgentEngine:
         )
         
         # Log to shared observability registry
-        from backend.app.services.routing import observability_registry
         observability_registry.log_transaction(metrics)
         
         return response_text, metrics, tool_call_details
