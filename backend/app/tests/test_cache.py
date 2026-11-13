@@ -48,3 +48,12 @@ def test_cache_update_and_eviction(cache):
     
     cache.collection.add.assert_called_once()
     cache.collection.delete.assert_called_once_with(ids=["id0"])
+
+def test_cache_lookup_session_isolation(cache):
+    cache.collection.query.return_value = {"documents": []}
+    cache.lookup("Test query", session_id="tenant_merchant_42")
+    cache.collection.query.assert_called_once_with(
+        query_texts=["Test query"],
+        n_results=1,
+        where={"session_id": "tenant_merchant_42"}
+    )

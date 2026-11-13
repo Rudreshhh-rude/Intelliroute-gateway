@@ -2,6 +2,7 @@ import os
 import sys
 import json
 import time
+import asyncio
 
 os.environ["APP_ENV"] = "test"
 
@@ -67,7 +68,7 @@ The rate limiter enforces limits per API key:
         f.write(content)
     print(f"Created mock markdown file at {file_path}")
 
-def run_test():
+async def run_test():
     test_dir = os.path.dirname(os.path.abspath(__file__))
     mock_file = os.path.join(test_dir, "test_data", "integration_guide.md")
     create_mock_markdown(mock_file)
@@ -124,7 +125,7 @@ def run_test():
         
         # Determine strategy via Router
         time.sleep(5)
-        strategy, reasoning = router.route(query, has_tree=True)
+        strategy, reasoning = await router.route(query, has_tree=True)
         print(f"Routed Strategy: {strategy.upper()}")
         print(f"Reasoning: {reasoning}")
         
@@ -138,7 +139,7 @@ def run_test():
             # Apply reranking
             print("  Applying Relevance Reranker...")
             time.sleep(5)
-            reranked_results = reranker.rerank(query, vect_results, top_n=2)
+            reranked_results = await reranker.rerank(query, vect_results, top_n=2)
             print("  Top Reranked Snippets:")
             for idx, r_doc in enumerate(reranked_results):
                 print(f"    [{idx+1}] (from {r_doc.metadata['source']}): {r_doc.text[:150].strip()}...")
@@ -146,7 +147,7 @@ def run_test():
         if strategy in ["page_index", "both"]:
             print("\nExecuting PageIndex Structural Search:")
             time.sleep(5)
-            p_result = page_retriever.traverse(tree_root, query)
+            p_result = await page_retriever.traverse(tree_root, query)
             print(f"  Path taken: {p_result['path']}")
             print(f"  Final Node Title: {p_result['title']} (ID: {p_result['node_id']})")
             print("  Decision Logs:")
@@ -155,4 +156,4 @@ def run_test():
             print(f"  Retrieved Content Snippet:\n    {p_result['text'][:250].strip()}...")
 
 if __name__ == "__main__":
-    run_test()
+    asyncio.run(run_test())

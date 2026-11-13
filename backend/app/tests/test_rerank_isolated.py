@@ -1,5 +1,6 @@
 import os
 import sys
+import asyncio
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../..")))
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
@@ -9,7 +10,7 @@ from backend.app.core.config import settings
 from backend.app.services.ingestion import Document
 from backend.app.services.retrieval import RelevanceReranker
 
-def main():
+async def main():
     print("Initializing RelevanceReranker...")
     print("Using model:", settings.model_name_flash)
     reranker = RelevanceReranker(api_key=settings.gemini_api_key)
@@ -22,7 +23,7 @@ def main():
     
     print("Calling rerank...")
     try:
-        results = reranker.rerank(
+        results = await reranker.rerank(
             query="How is the semantic cache similarity threshold configured?",
             documents=docs,
             top_n=2
@@ -34,4 +35,4 @@ def main():
         print("Failed with error:", e)
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())
