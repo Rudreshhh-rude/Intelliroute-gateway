@@ -6,11 +6,8 @@ Rather than sending every query straight to a single LLM, the gateway makes runt
 
 ## Quick Links
 
-* **Live Web App:** [intelliroute-u38t.onrender.com](https://intelliroute-u38t.onrender.com)
+* **Live Web App:** [intelliroute-u38t.onrender.com](https://intelliroute-u38t.onrender.com) (Hosted on Render free tier — please allow ~30–60s for initial cold start.)
 * **Walkthrough Recording:** `assets/recordings/demo.webm`
-
-<!-- Add a screenshot of the 3-column Trace Inspector once uploaded -->
-<!-- ![Trace Inspector](assets/trace-inspector.png) -->
 
 ---
 

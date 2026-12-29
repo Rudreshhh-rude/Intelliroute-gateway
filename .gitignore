@@ -26,3 +26,8 @@ test_outputs/
 .gemini/
 .agents/
 .DS_Store
+
+# Generated graphs and recordings
+.ua/
+.understand-anything/
+*.webm
